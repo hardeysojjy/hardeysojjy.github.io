@@ -23,4 +23,4 @@ textarea{min-height:120px}.row{display:grid;grid-template-columns:1fr 1fr;gap:16
 .sendrow{display:flex;gap:10px;margin-top:10px}.sendrow input{flex:1}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:500}.check input{width:auto;margin-top:5px}
 .total{font-size:22px;font-weight:800;color:var(--gold)}
-@media(max-width:700px){.row{grid-template-columns:1fr}.card{padding:20px}.btn{width:100%;text-align:center}.sendrow{flex-direction:column}}
+@media(max-width:700px){.nav{gap:8px}nav a{font-size:14px;white-space:nowrap}nav{display:flex;flex-wrap:wrap;gap:4px 10px}.row{grid-template-columns:1fr}.card{padding:20px}.btn{width:100%;text-align:center}.sendrow{flex-direction:column}}
