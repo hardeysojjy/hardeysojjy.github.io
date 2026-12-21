@@ -31,6 +31,12 @@ async function sendMessage(orderId){
   if(error){showMsg(error.message);return;}
   input.value=""; loadMessages(orderId);
 }
+async function setExtra(orderId){
+  const amount=Number(document.getElementById("extra-"+orderId).value||0);
+  const note=document.getElementById("extranote-"+orderId).value.trim();
+  const {error}=await sb.from("orders").update({extra_amount:amount,extra_note:note}).eq("id",orderId);
+  if(error)showMsg(error.message); else {showMsg("Extra payment request saved: $"+amount+". The client sees it in their dashboard.",true); setTimeout(()=>location.reload(),900);}
+}
 async function setStatus(orderId,status){
   const {error}=await sb.from("orders").update({status}).eq("id",orderId);
   if(error)showMsg(error.message); else showMsg("Order status updated to "+status+".",true);
@@ -48,7 +54,9 @@ async function setStatus(orderId,status){
   wrap.innerHTML=data.map(o=>'<div class="order"><span class="badge">'+esc(o.status)+'</span> <b>'+esc(o.package)+'</b> — $'+esc(o.total)+
     '<p class="muted">'+(isOwner?esc(o.client_name||"")+" · "+esc(o.client_email)+" · ":"")+esc(o.business||"")+(o.extras?" · Extras: "+esc(o.extras):"")+'<br>'+new Date(o.created_at).toLocaleString()+'</p>'+
     '<p>'+esc(o.details)+'</p>'+
-    (isOwner?'<label>Set status</label><select onchange="setStatus(\''+o.id+'\',this.value)">'+["pending","confirmed","in progress","delivered","completed","cancelled"].map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join("")+'</select>':'')+
+    (o.suggested_price?'<p>Client suggested price: <b>$'+esc(o.suggested_price)+'</b></p>':'')+
+    (Number(o.extra_amount)>0?'<p>Extra payment requested: <b>$'+esc(o.extra_amount)+'</b>'+(o.extra_note?' — '+esc(o.extra_note):'')+'<br>Total with package: <b>$'+(Number(o.total)+Number(o.extra_amount))+'</b></p>':'')+
+    (isOwner?'<label>Set status</label><select onchange="setStatus(\''+o.id+'\',this.value)">'+["pending","confirmed","in progress","delivered","completed","cancelled"].map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join("")+'</select><label>Request extra payment (USD) if this service needs more</label><div class="row"><input id="extra-'+o.id+'" type="number" min="0" step="1" value="'+esc(o.extra_amount||0)+'"><input id="extranote-'+o.id+'" placeholder="Reason, e.g. extra pages + booking" value="'+esc(o.extra_note||'')+'"></div><p><button class="btn" type="button" onclick="setExtra(\''+o.id+'\')">Save extra payment request</button></p>':'')+
     '<div class="chat" id="chat-'+o.id+'"><p class="muted">Loading messages…</p></div>'+
     '<div class="sendrow"><input id="input-'+o.id+'" placeholder="Message '+(isOwner?"this client":"HARDEYSOJJY")+'…"><button class="btn" type="button" onclick="sendMessage(\''+o.id+'\')">Send</button></div></div>').join("");
   data.forEach(o=>loadMessages(o.id));

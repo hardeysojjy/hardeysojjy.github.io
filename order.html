@@ -19,6 +19,9 @@
 <label class="check"><input type="checkbox" class="extra" value="Logo + branding"> Logo + branding</label>
 <label class="check"><input type="checkbox" class="extra" value="Redesign existing site"> Redesign existing site</label>
 <label class="check"><input type="checkbox" class="extra" value="Urgent delivery"> Urgent delivery</label>
+<label for="suggested">Your suggested price / budget in USD (optional)</label>
+<input id="suggested" type="number" min="0" step="1" placeholder="e.g. 100 — suggest what works for you">
+<p class="muted">Have a different budget in mind? Suggest it here. If your project needs extra work beyond the package, HARDEYSOJJY can request the extra payment in your dashboard before work starts — nothing is charged without your agreement.</p>
 <label for="business">Business / brand name</label><input id="business" placeholder="e.g. Glow Skincare">
 <label for="details">Project details</label><textarea id="details" required placeholder="What do you sell? What pages or features do you need? Any example sites you like?"></textarea>
 <p>Starting price: <span class="total" id="total"></span> <span class="muted">(extras quoted before payment)</span></p>
@@ -41,7 +44,7 @@ $("orderForm").onsubmit=async(e)=>{e.preventDefault(); if(!user){user=await requ
   const {error}=await sb.from("orders").insert({
     user_id:user.id, client_name:(user.user_metadata&&user.user_metadata.full_name)||"", client_email:user.email,
     package:sel.value, extras:extras.join(", "), total:PACKAGES[sel.value],
-    business:$("business").value.trim(), details:$("details").value.trim(), status:"pending"
+    business:$("business").value.trim(), suggested_price:$("suggested").value?Number($("suggested").value):null, details:$("details").value.trim(), status:"pending"
   });
   if(error){showMsg(error.message);btn.disabled=false;return;}
   location.href="dashboard.html?ordered=1";
