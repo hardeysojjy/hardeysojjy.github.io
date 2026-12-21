@@ -17,7 +17,7 @@
 </form>
 <form id="verifyForm" style="display:none">
 <label for="code">Enter the 6-digit code sent to your email</label>
-<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="123456">
+<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]{6,10}" required placeholder="123456">
 <p style="margin-top:16px"><button class="btn" id="verifyBtn" type="submit">Verify my account</button></p>
 <p class="muted">No code yet? Check spam, or <a href="#" id="resend">resend the code</a>.</p>
 </form>
