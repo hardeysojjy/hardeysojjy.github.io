@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Place an Order — HARDEYSOJJY</title><link rel="stylesheet" href="portal.css"></head><body>
+<header><div class="wrap nav"><a class="brand" href="index.html">HARDEY<span>SOJJY</span></a>
+<nav><a href="index.html#prices">Prices</a> &nbsp; <a href="dashboard.html">My dashboard</a></nav></div></header>
+<main class="wrap"><div class="card">
+<h1>Place your order</h1>
+<p class="muted">You must be logged in to order. Tell me about your project — I'll confirm the final price and payment details in your dashboard before work starts. No payment is taken on this page.</p>
+<div id="msg" class="msg"></div>
+<form id="orderForm">
+<label for="pkg">Package</label><select id="pkg"></select>
+<label>Extras you need</label>
+<label class="check"><input type="checkbox" class="extra" value="Online booking"> Online booking</label>
+<label class="check"><input type="checkbox" class="extra" value="Online payments"> Online payments</label>
+<label class="check"><input type="checkbox" class="extra" value="Email marketing / Klaviyo"> Email marketing / Klaviyo</label>
+<label class="check"><input type="checkbox" class="extra" value="Logo + branding"> Logo + branding</label>
+<label class="check"><input type="checkbox" class="extra" value="Redesign existing site"> Redesign existing site</label>
+<label class="check"><input type="checkbox" class="extra" value="Urgent delivery"> Urgent delivery</label>
+<label for="business">Business / brand name</label><input id="business" placeholder="e.g. Glow Skincare">
+<label for="details">Project details</label><textarea id="details" required placeholder="What do you sell? What pages or features do you need? Any example sites you like?"></textarea>
+<p>Starting price: <span class="total" id="total"></span> <span class="muted">(extras quoted before payment)</span></p>
+<button class="btn" id="submitBtn" type="submit">Place order</button>
+</form></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="portal.js"></script>
+<script>
+const sel=$("pkg");
+Object.entries(PACKAGES).forEach(([n,p])=>{const o=document.createElement("option");o.value=n;o.textContent=n+" — $"+p;sel.appendChild(o);});
+const wanted=new URLSearchParams(location.search).get("package");
+if(wanted && PACKAGES[wanted]) sel.value=wanted;
+function upd(){$("total").textContent="$"+PACKAGES[sel.value];}
+sel.onchange=upd;upd();
+let user=null;
+(async()=>{ user=await requireUser("order.html"+location.search); })();
+$("orderForm").onsubmit=async(e)=>{e.preventDefault(); if(!user){user=await requireUser("order.html"); if(!user)return;}
+  const btn=$("submitBtn");btn.disabled=true;
+  const extras=[...document.querySelectorAll(".extra:checked")].map(x=>x.value);
+  const {error}=await sb.from("orders").insert({
+    user_id:user.id, client_name:(user.user_metadata&&user.user_metadata.full_name)||"", client_email:user.email,
+    package:sel.value, extras:extras.join(", "), total:PACKAGES[sel.value],
+    business:$("business").value.trim(), details:$("details").value.trim(), status:"pending"
+  });
+  if(error){showMsg(error.message);btn.disabled=false;return;}
+  location.href="dashboard.html?ordered=1";
+};
+</script></body></html>

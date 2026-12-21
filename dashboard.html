@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Dashboard — HARDEYSOJJY</title><link rel="stylesheet" href="portal.css"></head><body>
+<header><div class="wrap nav"><a class="brand" href="index.html">HARDEY<span>SOJJY</span></a>
+<nav><a href="order.html">New order</a> &nbsp; <a href="#" id="logout">Log out</a></nav></div></header>
+<main class="wrap"><div class="card">
+<h1 id="hello">My dashboard</h1>
+<p class="muted" id="sub">Your orders and private messages with HARDEYSOJJY.</p>
+<div id="msg" class="msg"></div>
+<p><a class="btn" href="order.html">Place a new order</a></p>
+<div id="orders"><p class="muted">Loading your orders…</p></div>
+</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="portal.js"></script>
+<script>
+let user=null, isOwner=false;
+const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("logout").onclick=async(e)=>{e.preventDefault(); if(sb)await sb.auth.signOut(); location.href="account.html";};
+async function loadMessages(orderId){
+  const box=$("chat-"+orderId);
+  const {data,error}=await sb.from("messages").select("*").eq("order_id",orderId).order("created_at",{ascending:true});
+  if(error){box.innerHTML='<p class="muted">'+esc(error.message)+'</p>';return;}
+  box.innerHTML=(data.length?data.map(m=>'<div class="bubble'+(m.sender_id===user.id?' mine':'')+'"><small>'+esc(m.sender_email===cfg.ownerEmail?"HARDEYSOJJY":m.sender_email)+'</small>'+esc(m.body)+'</div>').join(""):'<p class="muted">No messages yet. Say hello below.</p>');
+}
+async function sendMessage(orderId){
+  const input=$("input-"+orderId); const body=input.value.trim(); if(!body)return;
+  const {error}=await sb.from("messages").insert({order_id:orderId,sender_id:user.id,sender_email:user.email,body});
+  if(error){showMsg(error.message);return;}
+  input.value=""; loadMessages(orderId);
+}
+async function setStatus(orderId,status){
+  const {error}=await sb.from("orders").update({status}).eq("id",orderId);
+  if(error)showMsg(error.message); else showMsg("Order status updated to "+status+".",true);
+}
+(async()=>{
+  user=await requireUser("dashboard.html"); if(!user)return;
+  isOwner = user.email===cfg.ownerEmail;
+  $("hello").textContent = isOwner ? "Owner dashboard" : "My dashboard";
+  if(isOwner)$("sub").textContent="All client orders and messages. Reply inside each order.";
+  if(new URLSearchParams(location.search).get("ordered"))showMsg("Order placed. HARDEYSOJJY will confirm price and payment details here.",true);
+  const {data,error}=await sb.from("orders").select("*").order("created_at",{ascending:false});
+  const wrap=$("orders");
+  if(error){wrap.innerHTML='<p class="muted">'+esc(error.message)+'</p>';return;}
+  if(!data.length){wrap.innerHTML='<p class="muted">No orders yet. Place your first order above.</p>';return;}
+  wrap.innerHTML=data.map(o=>'<div class="order"><span class="badge">'+esc(o.status)+'</span> <b>'+esc(o.package)+'</b> — $'+esc(o.total)+
+    '<p class="muted">'+(isOwner?esc(o.client_name||"")+" · "+esc(o.client_email)+" · ":"")+esc(o.business||"")+(o.extras?" · Extras: "+esc(o.extras):"")+'<br>'+new Date(o.created_at).toLocaleString()+'</p>'+
+    '<p>'+esc(o.details)+'</p>'+
+    (isOwner?'<label>Set status</label><select onchange="setStatus(\''+o.id+'\',this.value)">'+["pending","confirmed","in progress","delivered","completed","cancelled"].map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join("")+'</select>':'')+
+    '<div class="chat" id="chat-'+o.id+'"><p class="muted">Loading messages…</p></div>'+
+    '<div class="sendrow"><input id="input-'+o.id+'" placeholder="Message '+(isOwner?"this client":"HARDEYSOJJY")+'…"><button class="btn" type="button" onclick="sendMessage(\''+o.id+'\')">Send</button></div></div>').join("");
+  data.forEach(o=>loadMessages(o.id));
+})();
+</script></body></html>
