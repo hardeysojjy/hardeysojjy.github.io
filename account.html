@@ -6,7 +6,7 @@
 <nav><a href="index.html#prices">Prices</a> &nbsp; <a href="dashboard.html">My dashboard</a></nav></div></header>
 <main class="wrap"><div class="card">
 <h1>Your client account</h1>
-<p class="muted">Create a free account to place an order, track your project and message HARDEYSOJJY privately — just like ordering on Fiverr.</p>
+<p class="muted">Create a free account, verify it with the 6-digit code sent to your email, then place an order, track your project and message HARDEYSOJJY privately — just like ordering on Fiverr.</p>
 <div class="tabs"><button id="tabLogin" class="active" type="button">Log in</button><button id="tabSignup" type="button">Create account</button></div>
 <div id="msg" class="msg"></div>
 <form id="authForm">
@@ -15,12 +15,18 @@
 <label for="password">Password</label><input id="password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters">
 <p style="margin-top:20px"><button class="btn" id="submitBtn" type="submit">Log in</button></p>
 </form>
+<form id="verifyForm" style="display:none">
+<label for="code">Enter the 6-digit code sent to your email</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="123456">
+<p style="margin-top:16px"><button class="btn" id="verifyBtn" type="submit">Verify my account</button></p>
+<p class="muted">No code yet? Check spam, or <a href="#" id="resend">resend the code</a>.</p>
+</form>
 <p class="muted" id="forgotWrap"><a href="#" id="forgot">Forgot your password?</a></p>
 </div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script><script src="portal.js"></script>
 <script>
-let mode = "login";
+let mode = "login"; let pendingEmail = "";
 const next = new URLSearchParams(location.search).get("next") || "dashboard.html";
 function setMode(m){ mode=m;
   $("tabLogin").classList.toggle("active", m==="login");
@@ -41,7 +47,8 @@ $("authForm").onsubmit = async (e)=>{ e.preventDefault(); if(needBackend())retur
       const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:$("name").value.trim()},emailRedirectTo:location.origin+location.pathname.replace("account.html","dashboard.html")}});
       if(error) throw error;
       if(data.session){ location.href=next; }
-      else showMsg("Account created. Check your email to confirm, then log in here.",true);
+      else { pendingEmail=email; $("authForm").style.display="none"; $("verifyForm").style.display="block";
+        showMsg("We sent a 6-digit verification code to "+email+". Enter it below to activate your account.",true); }
     } else {
       const {error}=await sb.auth.signInWithPassword({email,password});
       if(error) throw error;
@@ -55,5 +62,16 @@ $("forgot").onclick=async(e)=>{ e.preventDefault(); if(needBackend())return;
   if(!email){ showMsg("Type your email above first, then tap Forgot your password."); return; }
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
   showMsg(error?error.message:"Password reset email sent. Check your inbox.",!error);
+};
+$("verifyForm").onsubmit = async (e)=>{ e.preventDefault(); if(needBackend())return;
+  const btn=$("verifyBtn"); btn.disabled=true;
+  const {data,error}=await sb.auth.verifyOtp({email:pendingEmail,token:$("code").value.trim(),type:"signup"});
+  if(error){ showMsg(error.message||"That code is wrong or expired. Request a new one."); btn.disabled=false; return; }
+  if(data.session){ location.href=next; }
+  else { showMsg("Account verified. Now log in.",true); $("verifyForm").style.display="none"; $("authForm").style.display="block"; setMode("login"); }
+};
+$("resend").onclick=async(e)=>{ e.preventDefault(); if(needBackend()||!pendingEmail)return;
+  const {error}=await sb.auth.resend({type:"signup",email:pendingEmail});
+  showMsg(error?error.message:"A new code was sent to "+pendingEmail+".",!error);
 };
 </script></body></html>
