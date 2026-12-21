@@ -26,7 +26,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script><script src="portal.js"></script>
 <script>
-let mode = "login"; let pendingEmail = "";
+let mode = "login"; let pendingEmail = sessionStorage.getItem("hs_pending_email") || "";
 const next = new URLSearchParams(location.search).get("next") || "dashboard.html";
 function setMode(m){ mode=m;
   $("tabLogin").classList.toggle("active", m==="login");
@@ -38,7 +38,11 @@ function setMode(m){ mode=m;
 $("tabLogin").onclick=()=>setMode("login");
 $("tabSignup").onclick=()=>setMode("signup");
 if (new URLSearchParams(location.search).get("mode")==="signup") setMode("signup");
-(async()=>{ const u=await currentUser(); if(u) location.href=next; })();
+(async()=>{ const u=await currentUser(); if(u){location.href=next;return;}
+  if(pendingEmail && new URLSearchParams(location.search).get("mode")==="signup"){
+    $("authForm").style.display="none"; $("verifyForm").style.display="block";
+    showMsg("Enter the newest 6-digit code sent to "+pendingEmail+". Older codes no longer work.",true);
+  } })();
 $("authForm").onsubmit = async (e)=>{ e.preventDefault(); if(needBackend())return;
   const btn=$("submitBtn"); btn.disabled=true;
   const email=$("email").value.trim(), password=$("password").value;
@@ -46,8 +50,8 @@ $("authForm").onsubmit = async (e)=>{ e.preventDefault(); if(needBackend())retur
     if(mode==="signup"){
       const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:$("name").value.trim()},emailRedirectTo:location.origin+location.pathname.replace("account.html","dashboard.html")}});
       if(error) throw error;
-      if(data.session){ location.href=next; }
-      else { pendingEmail=email; $("authForm").style.display="none"; $("verifyForm").style.display="block";
+      if(data.session){ sessionStorage.removeItem("hs_pending_email"); location.href=next; }
+      else { pendingEmail=email; sessionStorage.setItem("hs_pending_email",email); $("authForm").style.display="none"; $("verifyForm").style.display="block";
         showMsg("We sent a 6-digit verification code to "+email+". Enter it below to activate your account.",true); }
     } else {
       const {error}=await sb.auth.signInWithPassword({email,password});
@@ -65,9 +69,10 @@ $("forgot").onclick=async(e)=>{ e.preventDefault(); if(needBackend())return;
 };
 $("verifyForm").onsubmit = async (e)=>{ e.preventDefault(); if(needBackend())return;
   const btn=$("verifyBtn"); btn.disabled=true;
-  const {data,error}=await sb.auth.verifyOtp({email:pendingEmail,token:$("code").value.trim(),type:"signup"});
+  let {data,error}=await sb.auth.verifyOtp({email:pendingEmail,token:$("code").value.trim(),type:"signup"});
+  if(error){ const retry=await sb.auth.verifyOtp({email:pendingEmail,token:$("code").value.trim(),type:"email"}); data=retry.data; error=retry.error; }
   if(error){ showMsg(error.message||"That code is wrong or expired. Request a new one."); btn.disabled=false; return; }
-  if(data.session){ location.href=next; }
+  if(data.session){ sessionStorage.removeItem("hs_pending_email"); location.href=next; }
   else { showMsg("Account verified. Now log in.",true); $("verifyForm").style.display="none"; $("authForm").style.display="block"; setMode("login"); }
 };
 $("resend").onclick=async(e)=>{ e.preventDefault(); if(needBackend()||!pendingEmail)return;
