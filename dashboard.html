@@ -29,8 +29,9 @@ async function loadMessages(orderId){
   const firstLoad=!(orderId in msgCache);
   msgCache[orderId]=sig;
   const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+  const keepScroll=box.scrollTop;
   box.innerHTML=(data.length?data.map(m=>'<div class="bubble'+(m.sender_id===user.id?' mine':'')+'"><small>'+esc(m.sender_email===cfg.ownerEmail?"HARDEYSOJJY":m.sender_email)+'</small>'+esc(m.body)+'</div>').join(""):'<p class="muted">No messages yet. Say hello below.</p>');
-  if(firstLoad||nearBottom)box.scrollTop=box.scrollHeight;
+  if(firstLoad||nearBottom)box.scrollTop=box.scrollHeight; else box.scrollTop=keepScroll;
 }
 async function sendMessage(orderId){
   const input=$("input-"+orderId); const body=input.value.trim(); if(!body)return;
@@ -56,13 +57,13 @@ async function setExtra(orderId){
   const {error}=await sb.from("orders").update({extra_amount:amount,extra_note:note}).eq("id",orderId);
   if(error)showMsg(error.message); else {showMsg("Extra payment request saved: $"+amount+". The client sees it in their dashboard.",true); setTimeout(()=>location.reload(),900);}
 }
-function openOrder(orderId){
+function openOrder(orderId,scroll=true){
   sessionStorage.setItem("hs_open_order",orderId);
   document.getElementById("order-list").style.display="none";
   document.querySelectorAll(".order-detail").forEach(el=>el.style.display="none");
   const d=document.getElementById("detail-"+orderId);
   if(d){d.style.display="block"; loadMessages(orderId);}
-  window.scrollTo({top:0,behavior:"smooth"});
+  if(scroll)window.scrollTo({top:0,behavior:"smooth"});
 }
 function backToList(){
   sessionStorage.removeItem("hs_open_order");
@@ -97,7 +98,9 @@ async function setStatus(orderId,status){
     '<div class="sendrow"><input id="input-'+o.id+'" onkeydown="if(event.keyCode===13){event.preventDefault();sendMessage(\''+o.id+'\');}" placeholder="Message '+(isOwner?"this client":"HARDEYSOJJY")+'…"><button class="btn" type="button" onclick="sendMessage(\''+o.id+'\')">Send</button></div></div>').join("");
   data.forEach(o=>loadMessages(o.id));
   const reopen=sessionStorage.getItem("hs_open_order");
-  if(reopen && document.getElementById("detail-"+reopen)) openOrder(reopen);
+  if(reopen && document.getElementById("detail-"+reopen)) openOrder(reopen,false);
+  const savedScroll=sessionStorage.getItem("hs_scroll_y");
+  if(savedScroll){sessionStorage.removeItem("hs_scroll_y"); window.scrollTo(0,Number(savedScroll));}
   // Live messages: realtime subscription, with a 5-second refresh as backup so new
   // messages appear automatically without reloading the page.
   try{
@@ -106,8 +109,6 @@ async function setStatus(orderId,status){
       .subscribe();
   }catch(e){}
   setInterval(async()=>{ data.forEach(o=>loadMessages(o.id));
-  const reopen=sessionStorage.getItem("hs_open_order");
-  if(reopen && document.getElementById("detail-"+reopen)) openOrder(reopen);
     // Notice new orders and status changes (e.g. Delivered -> accept/revision
     // buttons) without a manual reload, on both owner and client sides.
     if(document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA" && document.activeElement.tagName!=="SELECT"){
@@ -115,7 +116,7 @@ async function setStatus(orderId,status){
       if(fresh){
         const before=data.map(o=>o.id+o.status+o.extra_amount+o.revision_note).join("|");
         const now=fresh.map(o=>o.id+o.status+o.extra_amount+o.revision_note).join("|");
-        if(before!==now) location.reload();
+        if(before!==now){sessionStorage.setItem("hs_scroll_y",String(window.scrollY)); location.reload();}
       }
     }
   },3000);
