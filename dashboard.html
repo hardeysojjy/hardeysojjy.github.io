@@ -83,10 +83,15 @@ async function setStatus(orderId,status){
       .subscribe();
   }catch(e){}
   setInterval(async()=>{ data.forEach(o=>loadMessages(o.id));
-    // Owner: notice brand-new orders too, without a manual reload (skip while typing)
-    if(isOwner && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){
-      const {count}=await sb.from("orders").select("id",{count:"exact",head:true});
-      if(typeof count==="number" && count!==data.length) location.reload();
+    // Notice new orders and status changes (e.g. Delivered -> accept/revision
+    // buttons) without a manual reload, on both owner and client sides.
+    if(document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA" && document.activeElement.tagName!=="SELECT"){
+      const {data:fresh}=await sb.from("orders").select("id,status,extra_amount,revision_note").order("created_at",{ascending:false});
+      if(fresh){
+        const before=data.map(o=>o.id+o.status+o.extra_amount+o.revision_note).join("|");
+        const now=fresh.map(o=>o.id+o.status+o.extra_amount+o.revision_note).join("|");
+        if(before!==now) location.reload();
+      }
     }
   },3000);
 })();
