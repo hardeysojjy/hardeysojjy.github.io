@@ -69,8 +69,19 @@ async function setStatus(orderId,status){
     (o.suggested_price?'<p>Client suggested price: <b>$'+esc(o.suggested_price)+'</b></p>':'')+
     (Number(o.extra_amount)>0?'<p>Extra payment requested: <b>$'+esc(o.extra_amount)+'</b>'+(o.extra_note?' — '+esc(o.extra_note):'')+'<br>Total with package: <b>$'+(Number(o.total)+Number(o.extra_amount))+'</b></p>':'')+
     (isOwner?'<label>Set status</label><select onchange="setStatus(\''+o.id+'\',this.value)">'+["pending","confirmed","in progress","delivered","revision requested","completed","cancelled"].map(s=>'<option'+(s===o.status?' selected':'')+'>'+s+'</option>').join("")+'</select><label>Request extra payment (USD) if this service needs more</label><div class="row"><input id="extra-'+o.id+'" type="number" min="0" step="1" value="'+esc(o.extra_amount||0)+'"><input id="extranote-'+o.id+'" placeholder="Reason, e.g. extra pages + booking" value="'+esc(o.extra_note||'')+'"></div><p><button class="btn" type="button" onclick="setExtra(\''+o.id+'\')">Save extra payment request</button></p>':'')+
+    (o.revision_note?'<p>Revision requested ('+esc(o.revision_days||1)+' day'+(Number(o.revision_days)>1?'s':'')+' to fix): '+esc(o.revision_note)+'</p>':'')+
+    (!isOwner && o.status==='delivered' ? '<div class="card" style="margin:14px 0"><h3>Your delivery is ready</h3><p class="muted">Check your project. If you love it, accept the delivery. If anything needs changing, request a revision and tell HARDEYSOJJY exactly what to adjust.</p><p><button class="btn" type="button" onclick="acceptDelivery(\''+o.id+'\')">I like it — accept delivery</button></p><label>Changes needed</label><textarea id="revnote-'+o.id+'" placeholder="e.g. Change the homepage colour and add my booking link"></textarea><label>Give HARDEYSOJJY how many days to fix it?</label><select id="revdays-'+o.id+'"><option value="1">1 day</option><option value="2">2 days</option><option value="3" selected>3 days</option></select><p style="margin-top:12px"><button class="btn ghost" type="button" onclick="requestRevision(\''+o.id+'\')">Request revision</button></p></div>' : '')+
+    (!isOwner && o.status==='completed' ? '<p>✅ Delivery accepted. Thank you for ordering from HARDEYSOJJY.</p>' : '')+
     '<div class="chat" id="chat-'+o.id+'"><p class="muted">Loading messages…</p></div>'+
     '<div class="sendrow"><input id="input-'+o.id+'" placeholder="Message '+(isOwner?"this client":"HARDEYSOJJY")+'…"><button class="btn" type="button" onclick="sendMessage(\''+o.id+'\')">Send</button></div></div>').join("");
   data.forEach(o=>loadMessages(o.id));
+  // Live messages: realtime subscription, with a 5-second refresh as backup so new
+  // messages appear automatically without reloading the page.
+  try{
+    sb.channel("live-messages")
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{ loadMessages(payload.new.order_id); })
+      .subscribe();
+  }catch(e){}
+  setInterval(()=>{ data.forEach(o=>loadMessages(o.id)); },5000);
 })();
 </script></body></html>
