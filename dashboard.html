@@ -82,6 +82,12 @@ async function setStatus(orderId,status){
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{ loadMessages(payload.new.order_id); })
       .subscribe();
   }catch(e){}
-  setInterval(()=>{ data.forEach(o=>loadMessages(o.id)); },5000);
+  setInterval(async()=>{ data.forEach(o=>loadMessages(o.id));
+    // Owner: notice brand-new orders too, without a manual reload (skip while typing)
+    if(isOwner && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){
+      const {count}=await sb.from("orders").select("id",{count:"exact",head:true});
+      if(typeof count==="number" && count!==data.length) location.reload();
+    }
+  },3000);
 })();
 </script></body></html>
