@@ -19,11 +19,18 @@
 let user=null, isOwner=false;
 const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("logout").onclick=async(e)=>{e.preventDefault(); if(sb)await sb.auth.signOut(); location.href="account.html";};
+const msgCache={};
 async function loadMessages(orderId){
-  const box=$("chat-"+orderId);
+  const box=$("chat-"+orderId); if(!box)return;
   const {data,error}=await sb.from("messages").select("*").eq("order_id",orderId).order("created_at",{ascending:true});
   if(error){box.innerHTML='<p class="muted">'+esc(error.message)+'</p>';return;}
+  const sig=data.map(m=>m.id).join(",");
+  if(msgCache[orderId]===sig)return; // nothing new: do not touch scroll
+  const firstLoad=!(orderId in msgCache);
+  msgCache[orderId]=sig;
+  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
   box.innerHTML=(data.length?data.map(m=>'<div class="bubble'+(m.sender_id===user.id?' mine':'')+'"><small>'+esc(m.sender_email===cfg.ownerEmail?"HARDEYSOJJY":m.sender_email)+'</small>'+esc(m.body)+'</div>').join(""):'<p class="muted">No messages yet. Say hello below.</p>');
+  if(firstLoad||nearBottom)box.scrollTop=box.scrollHeight;
 }
 async function sendMessage(orderId){
   const input=$("input-"+orderId); const body=input.value.trim(); if(!body)return;
